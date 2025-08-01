@@ -1,6 +1,10 @@
 package org.example.mbapi.dto;
 
+import java.math.BigDecimal;
+
 public record UpdateAccountRequest(
-        String accountType,
-        Double balance
-) {}
+
+        String actName,
+        BigDecimal overLimit
+) {
+}

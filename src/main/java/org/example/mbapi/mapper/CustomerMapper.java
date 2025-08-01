@@ -8,13 +8,14 @@ import org.mapstruct.Mapper;
 import org.mapstruct.MappingTarget;
 import org.mapstruct.NullValuePropertyMappingStrategy;
 
+import org.mapstruct.BeanMapping;
+import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
+import org.mapstruct.MappingTarget;
+import org.mapstruct.NullValuePropertyMappingStrategy;
 
 @Mapper(componentModel = "spring")
 public interface CustomerMapper {
-    // DTO to Model
-    // Model to DTO
-    // what is source data (parameter)
-    // what is target data (return type)
 
     @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
     void toCustomerPartially(
@@ -22,9 +23,9 @@ public interface CustomerMapper {
             @MappingTarget Customer customer
     );
 
-    CustomerResponse mapCustomerToCustomerResponse(org.example.mbapi.domain.Customer customer);
+    CustomerResponse toCustomerResponse(Customer customer);
 
-    Customer fromCreateCustomerRequest(CreateCustomerRequest customerRequest);
-
+    @Mapping(target = "customerSegment", ignore = true)
+    Customer fromCreateCustomerRequest(CreateCustomerRequest createCustomerRequest);
 
 }

@@ -7,10 +7,17 @@ import org.example.mbapi.dto.UpdateCustomerRequest;
 import java.util.List;
 
 public interface CustomerService {
-    CustomerResponse createNew(CreateCustomerRequest createCustomerRequest);
+
+    void disableByPhoneNumber(String phoneNumber);
+
+    CustomerResponse updateByPhoneNumber(String phoneNumber,
+                                         UpdateCustomerRequest updateCustomerRequest);
 
     CustomerResponse findByPhoneNumber(String phoneNumber);
-    CustomerResponse updateByPhoneNumber(String phoneNumber, UpdateCustomerRequest updateCustomerRequest);
 
     List<CustomerResponse> findAll();
+
+    CustomerResponse createNew(CreateCustomerRequest createCustomerRequest);
+
 }
+

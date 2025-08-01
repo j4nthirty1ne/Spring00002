@@ -4,12 +4,21 @@ import org.example.mbapi.dto.*;
 
 import java.util.List;
 
+
+/**
+ * Service interface for managing account operations.
+ *
+ * @since 1.0
+ * @author Antony
+ */
 public interface AccountService {
-    AccountResponse createAccount(CreateAccountRequest request);
-    List<AccountResponse> findAllAccounts();
-    AccountResponse findByActNo(String actNo);
-    List<AccountResponse> findByCustomer(Long customerId);
-    void deleteByActNo(String actNo);
-    AccountResponse updateByActNo(String actNo, UpdateAccountRequest request);
-    AccountResponse disableByActNo(String actNo);
+
+    /**
+     * Creates a new account based on the provided request data.
+     *
+     * @param createAccountRequest the request object containing account details
+     * @return the response object containing created account information
+     */
+    AccountResponse createNew(CreateAccountRequest createAccountRequest);
+
 }

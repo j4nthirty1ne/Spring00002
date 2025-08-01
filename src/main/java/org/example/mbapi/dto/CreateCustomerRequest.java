@@ -1,10 +1,15 @@
 package org.example.mbapi.dto;
 
+import java.time.LocalDate;
+
 public record CreateCustomerRequest(
         String fullName,
         String gender,
+        LocalDate dob,
         String email,
         String phoneNumber,
-        String remarks
+        String remark,
+        String nationalCardId,
+        String customerSegment
 ) {
 }

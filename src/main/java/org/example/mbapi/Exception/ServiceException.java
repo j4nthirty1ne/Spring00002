@@ -11,17 +11,20 @@ import java.time.LocalDateTime;
 public class ServiceException {
 
     @ExceptionHandler(ResponseStatusException.class)
-    public ResponseEntity<?> handleServiceException(ResponseStatusException e) {
+    public ResponseEntity<?> handleServiceException(
+            ResponseStatusException e
+    ) {
 
         ErrorResponse<?> error = ErrorResponse.builder()
-                .message("Service Business Error")
+                .message("Service business logic error")
                 .code(e.getStatusCode().value())
-                .timeStamp(LocalDateTime.now())
-                .details(e.getMessage())
+                .timestamp(LocalDateTime.now())
+                .details(e.getReason())
                 .build();
 
         return ResponseEntity
-                .status(error.code())
+                .status(e.getStatusCode().value())
                 .body(error);
     }
+
 }
