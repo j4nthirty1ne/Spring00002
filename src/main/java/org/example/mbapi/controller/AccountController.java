@@ -1,10 +1,14 @@
 package org.example.mbapi.controller;
 
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.example.mbapi.dto.*;
+import org.example.mbapi.dto.request.CreateAccountRequest;
+import org.example.mbapi.dto.request.CustomerPhoneNumberRequest;
+import org.example.mbapi.dto.request.UpdateAccountRequest;
+import org.example.mbapi.dto.response.AccountResponse;
 import org.example.mbapi.service.AccountService;
 import org.springframework.http.HttpStatus;
-import org.springframework.validation.annotation.Validated;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -12,46 +16,49 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/v1/accounts")
 @RequiredArgsConstructor
-@Validated
 public class AccountController {
 
     private final AccountService accountService;
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public AccountResponse createAccount(@RequestBody @Validated CreateAccountRequest request) {
-        return accountService.createAccount(request);
+    public AccountResponse createAccount(@Valid @RequestBody CreateAccountRequest createAccountRequest) {
+        return accountService.createAccount(createAccountRequest);
     }
 
     @GetMapping
+    @ResponseStatus(HttpStatus.OK)
     public List<AccountResponse> findAllAccounts() {
-        return accountService.findAllAccounts();
+        return accountService.findAll();
     }
 
     @GetMapping("/{actNo}")
-    public AccountResponse findByActNo(@PathVariable String actNo) {
-        return accountService.findByActNo(actNo);
+    @ResponseStatus(HttpStatus.OK)
+    public AccountResponse findAccountByActNo(@PathVariable String actNo) {
+        return accountService.findAccountByActNo(actNo);
     }
 
-    @GetMapping("/customer/{customerId}")
-    public List<AccountResponse> findByCustomer(@PathVariable Long customerId) {
-        return accountService.findByCustomer(customerId);
+    @GetMapping("/by-customer-name")
+    @ResponseStatus(HttpStatus.OK)
+    public List<AccountResponse> findAccountByCustomer(@Valid @RequestBody CustomerPhoneNumberRequest customerPhoneNumberRequest) {
+        return accountService.findAccountByCustomerPhone(customerPhoneNumberRequest);
+    }
+
+    @PatchMapping("/{actNo}")
+    public AccountResponse updateAccount(@PathVariable String actNo, @RequestBody UpdateAccountRequest updateAccountRequest) {
+        return accountService.updateAccount(actNo, updateAccountRequest);
+    }
+
+    @PutMapping("/disable/{actNo}")
+    public ResponseEntity<?> disableAccountByActNo(@PathVariable String actNo) {
+        accountService.disableAccountByActNo(actNo);
+        return ResponseEntity.status(HttpStatus.OK).body("Your account is successfully disabled");
     }
 
     @DeleteMapping("/{actNo}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void deleteByActNo(@PathVariable String actNo) {
-        accountService.deleteByActNo(actNo);
+    public void deleteAccountByActNo(@PathVariable String actNo) {
+        accountService.deleteAccountByActNo(actNo);
     }
 
-    @PutMapping("/{actNo}")
-    public AccountResponse updateByActNo(@PathVariable String actNo,
-                                         @RequestBody @Validated UpdateAccountRequest request) {
-        return accountService.updateByActNo(actNo, request);
-    }
-
-    @PatchMapping("/{actNo}/disable")
-    public AccountResponse disableByActNo(@PathVariable String actNo) {
-        return accountService.disableByActNo(actNo);
-    }
 }

@@ -1,8 +1,8 @@
-package org.example.mbapi.dto;
+package org.example.mbapi.dto.request;
 
 public record UpdateCustomerRequest(
         String fullName,
         String gender,
-        String remarks
+        String remark
 ) {
 }

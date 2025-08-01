@@ -2,78 +2,122 @@ package org.example.mbapi.service.impl;
 
 import lombok.RequiredArgsConstructor;
 import org.example.mbapi.domain.Account;
-import org.example.mbapi.dto.*;
+import org.example.mbapi.domain.AccountType;
+import org.example.mbapi.domain.Customer;
+import org.example.mbapi.dto.request.CreateAccountRequest;
+import org.example.mbapi.dto.request.CustomerPhoneNumberRequest;
+import org.example.mbapi.dto.request.UpdateAccountRequest;
+import org.example.mbapi.dto.response.AccountResponse;
 import org.example.mbapi.mapper.AccountMapper;
 import org.example.mbapi.repository.AccountRepository;
+import org.example.mbapi.repository.AccountTypeRepository;
+import org.example.mbapi.repository.CustomerRepository;
 import org.example.mbapi.service.AccountService;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.math.BigDecimal;
 import java.util.List;
+import java.util.Locale;
 import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
 public class AccountServiceImpl implements AccountService {
+
     private final AccountRepository accountRepository;
+    private final CustomerRepository customerRepository;
+    private final AccountTypeRepository accountTypeRepository;
     private final AccountMapper accountMapper;
 
     @Override
     public AccountResponse createAccount(CreateAccountRequest request) {
-        if (accountRepository.existsByActNo(request.actNo())) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Account number already exists");
+
+        Customer customer = customerRepository.findByPhoneNumber(request.phoneNumber())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Customer not found"));
+
+        AccountType accountType = accountTypeRepository.findAccountTypeByType(request.accountType().toUpperCase(Locale.ROOT))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Account type not found"));
+
+        String typeName = request.accountType().toUpperCase(Locale.ROOT);
+        String phoneNumber = request.phoneNumber();
+
+        if (accountRepository.existsByCustomer_PhoneNumberAndAccountTypeType(phoneNumber, typeName)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Customer already has an account of this type");
         }
-        Account account = accountMapper.toAccount(request);
+
+        Account account = accountMapper.customerRequestToAccount(request);
+        account.setCustomer(customer);
+        account.setAccountType(accountType);
+        account.setOverLimit(BigDecimal.valueOf(10000));
         account.setIsDeleted(false);
-        accountRepository.save(account);
-        return accountMapper.toAccountResponse(account);
+
+        return accountMapper.accountToAccountResponse(accountRepository.save(account));
     }
 
     @Override
-    public List<AccountResponse> findAllAccounts() {
-        return accountRepository.findAll().stream()
-                .map(accountMapper::toAccountResponse)
+    public List<AccountResponse> findAll() {
+        List<AccountResponse> accounts = accountRepository.findAll().stream()
+                .filter(account -> account.getIsDeleted().equals(false))
+                .map(accountMapper::accountToAccountResponse)
                 .collect(Collectors.toList());
-    }
-
-    @Override
-    public AccountResponse findByActNo(String actNo) {
-        Account account = accountRepository.findByActNo(actNo)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Account not found"));
-        return accountMapper.toAccountResponse(account);
-    }
-
-    @Override
-    public List<AccountResponse> findByCustomer(Long customerId) {
-        return accountRepository.findByCustomerId(customerId).stream()
-                .map(accountMapper::toAccountResponse)
-                .collect(Collectors.toList());
-    }
-
-    @Override
-    public void deleteByActNo(String actNo) {
-        if (!accountRepository.existsByActNo(actNo)) {
+        if (accounts.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Account not found");
         }
-        accountRepository.deleteByActNo(actNo);
+
+        return accounts;
     }
 
     @Override
-    public AccountResponse updateByActNo(String actNo, UpdateAccountRequest request) {
-        Account account = accountRepository.findByActNo(actNo)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Account not found"));
-        accountMapper.updateAccountFromDto(request, account);
-        accountRepository.save(account);
-        return accountMapper.toAccountResponse(account);
+    public AccountResponse findAccountByActNo(String actNo) {
+
+        return accountRepository.findByActNo(actNo)
+                .filter(account -> account.getIsDeleted().equals(false))
+                .map(accountMapper::accountToAccountResponse)
+                .orElseThrow(()  -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Account not found"));
     }
 
     @Override
-    public AccountResponse disableByActNo(String actNo) {
-        Account account = accountRepository.findByActNo(actNo)
+    public void disableAccountByActNo(String actNo) {
+        Account accountToDelete = accountRepository.findByActNo(actNo)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Account not found"));
-        account.setIsDeleted(true);
-        accountRepository.save(account);
-        return accountMapper.toAccountResponse(account);
+        accountToDelete.setIsDeleted(true);
+
+        accountRepository.save(accountToDelete);
+    }
+
+    @Override
+    public void deleteAccountByActNo(String actNo) {
+        Account deleteAccount = accountRepository.findByActNo(actNo)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Account not found"));
+        accountRepository.delete(deleteAccount);
+
+    }
+
+    @Override
+    public AccountResponse updateAccount(String actNo, UpdateAccountRequest request) {
+
+        Account accountToUpdate = accountRepository.findByActNo(actNo)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Account not found"));
+        accountMapper.toAccountPartially(request, accountToUpdate);
+
+        return accountMapper.accountToAccountResponse(accountRepository.save(accountToUpdate));
+    }
+
+    @Override
+    public List<AccountResponse> findAccountByCustomerPhone(CustomerPhoneNumberRequest customerPhoneNumberRequest) {
+
+        if (!customerRepository.existsByPhoneNumber(customerPhoneNumberRequest.phoneNumber())) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Customer not found");
+        }
+
+        List<Account> accounts = accountRepository.findByCustomer_PhoneNumber(customerPhoneNumberRequest.phoneNumber())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Account not found"));
+
+        return accounts.stream()
+                .filter(account -> account.getIsDeleted().equals(false))
+                .map(accountMapper::accountToAccountResponse)
+                .collect(Collectors.toList());
     }
 }

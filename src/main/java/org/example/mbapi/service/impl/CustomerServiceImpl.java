@@ -1,22 +1,20 @@
 package org.example.mbapi.service.impl;
 
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.example.mbapi.domain.Customer;
-import org.example.mbapi.dto.CreateCustomerRequest;
-import org.example.mbapi.dto.CustomerResponse;
-import org.example.mbapi.dto.UpdateCustomerRequest;
+import org.example.mbapi.dto.request.CreateCustomerRequest;
+import org.example.mbapi.dto.response.CustomerResponse;
+import org.example.mbapi.dto.request.UpdateCustomerRequest;
 import org.example.mbapi.mapper.CustomerMapper;
 import org.example.mbapi.repository.CustomerRepository;
 import org.example.mbapi.service.CustomerService;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
-import java.util.stream.Collectors;
 
-@Slf4j
 @Service
 @RequiredArgsConstructor
 public class CustomerServiceImpl implements CustomerService {
@@ -24,59 +22,76 @@ public class CustomerServiceImpl implements CustomerService {
     private final CustomerRepository customerRepository;
     private final CustomerMapper customerMapper;
 
-    public List<CustomerResponse> findAll() {
-        List<Customer> customers = customerRepository.findAll();
-        return customerRepository
-                .findAll()
-                .stream()
-                .map(customerMapper::mapCustomerToCustomerResponse)
-                .collect(Collectors.toList());
-    }
-
     @Override
     public CustomerResponse createNew(CreateCustomerRequest createCustomerRequest) {
 
-        if(customerRepository.existsByEmail(createCustomerRequest.email())) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Email already exists");
+        if (customerRepository.existsByEmail(createCustomerRequest.email())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Email already exist");
         }
 
         if (customerRepository.existsByPhoneNumber(createCustomerRequest.phoneNumber())) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Phone number already exists");
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Phone number already exist");
         }
 
-        Customer customer = new Customer();
-        customer.setFullName(createCustomerRequest.fullName());
-        customer.setGender(createCustomerRequest.gender());
-        customer.setEmail(createCustomerRequest.email());
-        customer.setPhoneNumber(createCustomerRequest.phoneNumber());
-        customer.setRemarks(createCustomerRequest.remarks());
+        Customer customer = customerMapper.fromCreateCustomerRequest(createCustomerRequest);
+        customer.setIsDeleted(false);
 
-        log.info("Creating new customer: {}", customer.getId());
         customerRepository.save(customer);
-        log.info("Customer created successfully: {}", customer.getId());
-        return customerMapper.mapCustomerToCustomerResponse(customer);
+
+        return customerMapper.toCustomerResponse(customer);
+    }
+
+    @Override
+    public List<CustomerResponse> findAll() {
+        List<Customer> customers = customerRepository.findAllByIsDeletedFalse();
+
+        return customers
+                .stream()
+                .map(customerMapper::toCustomerResponse)
+                .toList();
+
     }
 
     @Override
     public CustomerResponse findByPhoneNumber(String phoneNumber) {
-        return customerRepository.findByPhoneNumber(phoneNumber)
-                .map(customer -> CustomerResponse.builder()
-                        .fullName(customer.getFullName())
-                        .gender(customer.getGender())
-                        .email(customer.getEmail())
-                        .build())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, String.format("No customer found with phone number %s", phoneNumber)));
+        return customerRepository.findCustomerByPhoneNumberAndIsDeletedFalse(phoneNumber)
+                .map(customerMapper::toCustomerResponse)
+                .orElseThrow(
+                        () -> new ResponseStatusException(HttpStatus.NOT_FOUND,
+                                "Customer phone number does not exist")
+                );
     }
 
     @Override
-    public CustomerResponse updateByPhoneNumber(String phoneNumber,
-                                                UpdateCustomerRequest updateCustomerRequest) {
-        Customer customer = customerRepository.findByPhoneNumber(phoneNumber)
-                .orElseThrow(() ->
-                        new ResponseStatusException(HttpStatus.NOT_FOUND,
-                                "Customer not found"));
+    public CustomerResponse updateByPhoneNumber(String phoneNumber, UpdateCustomerRequest updateCustomerRequest) {
+
+        Customer customer = customerRepository
+                .findByPhoneNumber(phoneNumber)
+                .orElseThrow(
+                        () -> new ResponseStatusException(
+                                HttpStatus.NOT_FOUND,
+                                "customer phone number does not exist"
+                        )
+                );
+
         customerMapper.toCustomerPartially(updateCustomerRequest, customer);
-        customerRepository.save(customer);
-        return customerMapper.mapCustomerToCustomerResponse(customer);
+
+        customer = customerRepository.save(customer);
+
+        return customerMapper.toCustomerResponse(customer);
+    }
+
+    @Transactional
+    @Override
+    public void disableByPhoneNumber(String phoneNumber) {
+
+        if (!customerRepository.existsByPhoneNumber(phoneNumber)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Customer phone number not exist");
+        }
+
+        customerRepository.disableByPhoneNumber(phoneNumber);
+
     }
 }
